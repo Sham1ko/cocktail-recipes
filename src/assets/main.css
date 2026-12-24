@@ -1,18 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Playfair Display", Georgia, serif;
+  --font-sans:
+    "Outfit Variable", "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Playfair Display Variable", "Playfair Display", Georgia, serif;
 }
 
-#app {
-  position: relative;
-}
-
-/* Фоновое изображение */
-body {
-  background:
+/* Fixed background layer, avoids background-attachment: fixed on iOS Safari. */
+.page-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #14110f;
+  background-image:
     linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65)),
-    url("@/assets/cocktail-background.jpg") no-repeat center center fixed;
+    url("./cocktail-background.jpg");
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65)),
+    image-set(
+      url("./cocktail-background.webp") type("image/webp") 1x,
+      url("./cocktail-background.jpg") type("image/jpeg") 1x
+    );
+  background-position: center;
   background-size: cover;
+  background-repeat: no-repeat;
+}
+
+@media (max-width: 639px) {
+  .page-background {
+    background-image:
+      linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.65)),
+      image-set(
+        url("./cocktail-background-sm.webp") type("image/webp") 1x,
+        url("./cocktail-background.jpg") type("image/jpeg") 1x
+      );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -11,3 +11,14 @@ updates:
         update-types:
           - "minor"
           - "patch"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    reviewers:
+      - "Sham1ko"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"

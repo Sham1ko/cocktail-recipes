@@ -5,10 +5,23 @@
     <div class="mb-5 w-full max-w-4xl">
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition hover:border-amber-400/40 hover:bg-white/20"
+        class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white backdrop-blur transition hover:border-amber-400/40 hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
         @click="goBack"
       >
-        ← Back
+        <svg
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M19 12H5" />
+          <path d="m12 19-7-7 7-7" />
+        </svg>
+        Back
       </button>
     </div>
 
@@ -21,7 +34,9 @@
       >
         <span class="sr-only">Loading...</span>
         <div class="flex items-center justify-center p-6">
-          <div class="h-72 w-full animate-pulse rounded-xl bg-white/10"></div>
+          <div
+            class="aspect-square w-full max-w-md animate-pulse rounded-xl bg-white/10"
+          ></div>
         </div>
         <div class="p-6 text-left">
           <div
@@ -59,14 +74,34 @@
       <div
         v-else-if="errorMessage"
         key="error"
-        class="rounded-xl border border-red-400/30 bg-red-500/20 px-4 py-3 text-red-100 backdrop-blur"
+        class="flex max-w-xl flex-wrap items-center gap-3 rounded-xl border border-red-400/30 bg-red-500/20 px-4 py-3 text-red-100 backdrop-blur"
         role="alert"
       >
-        {{ errorMessage }}
+        <span>{{ errorMessage }}</span>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+          @click="retry"
+        >
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+          Retry
+        </button>
       </div>
 
       <div
-        v-else
+        v-else-if="drink"
         key="panel"
         class="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-white/15 bg-white/10 shadow-xl shadow-black/30 backdrop-blur-md md:grid-cols-2"
       >
@@ -74,15 +109,15 @@
           <img
             :src="drink.strDrinkThumb"
             :alt="drink.strDrink"
-            class="max-h-96 w-full rounded-xl border border-white/15 object-cover"
+            class="aspect-square w-full max-w-md rounded-xl border border-white/15 object-cover"
           />
         </div>
 
         <div class="p-6 text-left text-white/90">
           <div class="mb-4 flex items-start justify-between gap-3">
-            <h2 class="font-display text-3xl font-bold text-white">
+            <h1 class="font-display text-3xl font-bold text-white">
               {{ drink.strDrink }}
-            </h2>
+            </h1>
             <FavoriteButton :drink="drink" :floating="false" />
           </div>
 
@@ -92,7 +127,7 @@
               <dd class="inline text-white/80">{{ drink.strCategory }}</dd>
             </div>
             <div>
-              <dt class="inline font-semibold text-white">Alcoholic:</dt>
+              <dt class="inline font-semibold text-white">Type:</dt>
               <dd class="inline text-white/80">{{ drink.strAlcoholic }}</dd>
             </div>
             <div>
@@ -101,18 +136,18 @@
             </div>
           </dl>
 
-          <h3 class="mb-2 font-semibold text-white">🧪 Ingredients</h3>
+          <h2 class="mb-2 font-semibold text-white">Ingredients</h2>
           <ul class="mb-5 space-y-1 text-sm text-white/85">
             <li v-for="(ingredient, index) in ingredients" :key="index">
-              <span class="text-amber-400">•</span>
+              <span class="text-amber-400" aria-hidden="true">•</span>
               {{ ingredient.name }}
               <span v-if="ingredient.measure" class="text-white/60">
-                — {{ ingredient.measure }}</span
-              >
+                {{ ingredient.measure }}
+              </span>
             </li>
           </ul>
 
-          <h3 class="mb-2 font-semibold text-white">📋 Instructions</h3>
+          <h2 class="mb-2 font-semibold text-white">Instructions</h2>
           <p class="text-sm leading-relaxed text-white/80">
             {{ drink.strInstructions }}
           </p>
@@ -122,7 +157,7 @@
             class="mt-5 border-t border-white/15 pt-3 text-xs text-white/60"
           >
             <p v-if="drink.strImageSource">
-              📷 Image source:
+              Image source:
               <a
                 :href="drink.strImageSource"
                 target="_blank"
@@ -132,7 +167,7 @@
               >
             </p>
             <p v-if="drink.strImageAttribution">
-              📎 Attribution: {{ drink.strImageAttribution }}
+              Attribution: {{ drink.strImageAttribution }}
             </p>
           </div>
         </div>
@@ -142,7 +177,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useCocktail } from "@/composables/useCocktail";
 import FavoriteButton from "@/components/FavoriteButton.vue";
@@ -152,10 +187,10 @@ const router = useRouter();
 const { drink, isLoading, errorMessage, load } = useCocktail();
 
 function goBack() {
-  if (window.history.length > 1) {
+  if (window.history.state?.back) {
     router.back();
   } else {
-    router.push({ name: "home" });
+    router.replace({ name: "home" });
   }
 }
 
@@ -164,8 +199,8 @@ const ingredients = computed(() => {
   const list = [];
 
   for (let i = 1; i <= 15; i++) {
-    const name = drink.value[`strIngredient${i}`];
-    const measure = drink.value[`strMeasure${i}`];
+    const name = String(drink.value[`strIngredient${i}`] ?? "").trim();
+    const measure = String(drink.value[`strMeasure${i}`] ?? "").trim();
     if (name) {
       list.push({ name, measure });
     }
@@ -174,13 +209,22 @@ const ingredients = computed(() => {
   return list;
 });
 
+async function loadDetails(id) {
+  const loaded = await load(id);
+  if (loaded && String(route.params.id) === String(id)) {
+    document.title = `${loaded.strDrink} - Mixora`;
+  }
+  return loaded;
+}
+
+function retry() {
+  void loadDetails(route.params.id);
+}
+
 watch(
   () => route.params.id,
-  async (id) => {
-    await load(id);
-    if (drink.value) {
-      document.title = `${drink.value.strDrink} — Cocktail Recipes`;
-    }
+  (id) => {
+    void loadDetails(id);
   },
   { immediate: true },
 );

@@ -6,24 +6,42 @@ const isLoading = ref(false);
 const errorMessage = ref("");
 const hasSearched = ref(false);
 
+let requestSeq = 0;
+
 export function useCocktails() {
   async function search(query) {
-    isLoading.value = true;
+    const trimmed = query.trim();
+    if (!trimmed) return false;
+
     hasSearched.value = true;
     errorMessage.value = "";
+    isLoading.value = true;
+
+    const seq = ++requestSeq;
 
     try {
-      drinks.value = await searchCocktails(query.trim());
+      const results = await searchCocktails(trimmed);
+      if (seq === requestSeq) {
+        drinks.value = results;
+      }
     } catch {
-      drinks.value = [];
-      errorMessage.value =
-        "Something went wrong while searching. Please try again later.";
+      if (seq === requestSeq) {
+        drinks.value = [];
+        errorMessage.value =
+          "Something went wrong while searching. Please try again later.";
+      }
     } finally {
-      isLoading.value = false;
+      if (seq === requestSeq) {
+        isLoading.value = false;
+      }
     }
+
+    return true;
   }
 
   function reset() {
+    requestSeq += 1;
+    isLoading.value = false;
     drinks.value = [];
     errorMessage.value = "";
     hasSearched.value = false;

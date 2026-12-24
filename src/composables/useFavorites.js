@@ -1,28 +1,13 @@
 import { computed, ref } from "vue";
-
-const STORAGE_KEY = "cocktail-recipes:favorites-v1";
-
-function isValidEntry(entry) {
-  return Boolean(entry && typeof entry === "object" && entry.idDrink);
-}
-
-function toSnapshot(drink) {
-  return {
-    idDrink: drink.idDrink,
-    strDrink: drink.strDrink,
-    strDrinkThumb: drink.strDrinkThumb,
-  };
-}
+import {
+  FAVORITES_STORAGE_KEY,
+  parseFavorites,
+  toFavoriteSnapshot,
+} from "@/utils/favorites";
 
 function readStorage() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(isValidEntry);
+    return parseFavorites(localStorage.getItem(FAVORITES_STORAGE_KEY));
   } catch {
     return [];
   }
@@ -30,9 +15,9 @@ function readStorage() {
 
 function writeStorage(list) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(list));
   } catch {
-    // Storage unavailable (e.g. private mode) — keep working in memory.
+    // Storage unavailable (e.g. private mode); keep working in memory.
   }
 }
 
@@ -58,10 +43,20 @@ function toggleFavorite(drink) {
   if (index >= 0) {
     favorites.value.splice(index, 1);
   } else {
-    favorites.value.unshift(toSnapshot(drink));
+    favorites.value.unshift(toFavoriteSnapshot(drink));
   }
 
   writeStorage(favorites.value);
+}
+
+// Keep the shared list in sync with changes made in other browser tabs.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.storageArea && event.storageArea !== window.localStorage) return;
+    if (event.key === FAVORITES_STORAGE_KEY || event.key === null) {
+      favorites.value = parseFavorites(event.newValue);
+    }
+  });
 }
 
 export function useFavorites() {

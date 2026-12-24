@@ -20,7 +20,7 @@ export async function searchCocktails(name) {
 
 export async function getRandomCocktail() {
   const json = await request("random.php");
-  return json.drinks[0];
+  return json.drinks?.[0] ?? null;
 }
 
 export async function getCocktailById(id) {

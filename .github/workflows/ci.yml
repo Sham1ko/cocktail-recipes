@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  ci:
+    name: Lint, Test and Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v5
+      - name: Create Node Environment
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Packages
+        run: npm ci
+      - name: Check Formatting
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Run Tests
+        run: npm run test
+      - name: Build Application
+        run: npm run build

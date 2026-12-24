@@ -5,16 +5,7 @@ import {
   getFilteredCocktails,
   getGlassOptions,
 } from "@/api/cocktailDb";
-
-const FILTER_GROUPS = ["category", "glass", "alcohol"];
-
-// Applied whenever no filter group is active (first visit without query
-// params, or after clearing every chip): the page never sits empty.
-export const DEFAULT_SELECTION = Object.freeze({
-  category: "Cocktail",
-  glass: null,
-  alcohol: null,
-});
+import { effectiveSelection, intersectCocktails } from "@/utils/explore";
 
 // Module-scope state: every component using useExplore() shares it,
 // mirroring the pattern in useCocktails.js and useFavorites.js.
@@ -24,27 +15,13 @@ const selected = ref({ category: null, glass: null, alcohol: null });
 const results = ref([]);
 const isLoading = ref(false);
 const errorMessage = ref("");
+const isTruncated = ref(false);
 
 let optionsPromise = null;
 let requestSeq = 0;
 
-function cloneSelection(selection) {
-  return {
-    category: selection.category ?? null,
-    glass: selection.glass ?? null,
-    alcohol: selection.alcohol ?? null,
-  };
-}
-
-export function isSameSelection(a, b) {
-  return FILTER_GROUPS.every(
-    (group) => (a?.[group] ?? null) === (b?.[group] ?? null),
-  );
-}
-
-function hasAnySelection(selection) {
-  return FILTER_GROUPS.some((group) => selection[group]);
-}
+// The free TheCocktailDB key returns at most 100 drinks per filter request.
+const FILTER_RESULT_LIMIT = 100;
 
 // Fetches the three chip lists once per session; a failure clears the
 // cached promise so the next attempt can retry.
@@ -71,18 +48,19 @@ function loadOptionsOnce() {
 }
 
 async function applySelection(nextSelection) {
-  const selection = hasAnySelection(nextSelection)
-    ? cloneSelection(nextSelection)
-    : cloneSelection(DEFAULT_SELECTION);
+  const selection = effectiveSelection(nextSelection);
 
   // Assigned synchronously so the UI reflects the choice immediately,
   // before the network round-trips finish.
   selected.value = selection;
   errorMessage.value = "";
+  isTruncated.value = false;
   isLoading.value = true;
 
   const seq = ++requestSeq;
-  const activeGroups = FILTER_GROUPS.filter((group) => selection[group]);
+  const activeGroups = Object.keys(selection).filter(
+    (group) => selection[group],
+  );
 
   try {
     const lists = await Promise.all(
@@ -91,18 +69,13 @@ async function applySelection(nextSelection) {
       ),
     );
 
-    // A newer selection superseded this request — discard it.
+    // A newer selection superseded this request; discard it.
     if (seq !== requestSeq) return;
 
-    // Intersect by idDrink, seeding from the shortest response.
-    lists.sort((a, b) => a.length - b.length);
-    let matched = lists[0];
-    for (const list of lists.slice(1)) {
-      const ids = new Set(list.map((drink) => drink.idDrink));
-      matched = matched.filter((drink) => ids.has(drink.idDrink));
-    }
-
-    results.value = matched;
+    isTruncated.value = lists.some(
+      (list) => list.length >= FILTER_RESULT_LIMIT,
+    );
+    results.value = intersectCocktails(lists);
   } catch {
     if (seq !== requestSeq) return;
     results.value = [];
@@ -123,8 +96,7 @@ export function useExplore() {
     results,
     isLoading,
     errorMessage,
-    DEFAULT_SELECTION,
-    isSameSelection,
+    isTruncated,
     loadOptionsOnce,
     applySelection,
   };

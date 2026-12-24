@@ -1,42 +1,66 @@
-# 🍸 Cocktail-recipes
+# Mixora
 
-A simple and stylish Vue 3 + Vite web app to browse and discover cocktail recipes.
+Mixora is a Vue 3 web app for finding cocktail recipes: search by name, roll a random drink, or browse by category, glass, and alcohol type. Try it at [sham1ko.github.io/cocktail-recipes](https://sham1ko.github.io/cocktail-recipes/).
 
-## ⚙️ Tech Stack
+## Features
 
-- **Vue 3** – Reactive UI framework
-- **Vue Router** – Client-side routing
-- **Tailwind CSS** – Utility-first styling for a sleek and responsive design
-- **Vite** – Fast and modern build tool
-- **@vitejs/plugin-vue** – Vue support in Vite
+- Search cocktails by name.
+- Roll a random drink.
+- Explore by category, glass, or alcohol type, with filters stored in the shareable URL query.
+- Save favorites in `localStorage`, synced across tabs.
+- Read full recipes with ingredients and instructions.
+- Accessible loading, error, and empty states.
 
-## 🧑‍💻 Recommended IDE Setup
+## Tech stack
 
-- [VSCode](https://code.visualstudio.com/)
-- [Volar (Vue Language Features)](https://marketplace.visualstudio.com/items?itemName=Vue.volar)
-- Disable Vetur if previously installed
-- [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin)
+- [Vue 3](https://vuejs.org/) with [Vue Router](https://router.vuejs.org/)
+- [Vite](https://vite.dev/)
+- [Tailwind CSS v4](https://tailwindcss.com/)
+- Self-hosted variable fonts via Fontsource: Outfit and Playfair Display
+- Recipe data from [TheCocktailDB](https://www.thecocktaildb.com/)
 
-## 🛠️ Project Setup
+## Getting started
+
+You need Node.js 22.13 or newer (LTS releases 22, 24, or 26+).
 
 ```bash
 npm install
-```
-
-## 🚀 Start Development Server
-
-```bash
 npm run dev
 ```
 
-## 📦 Build for Production
+Build for production and preview the build locally:
 
 ```bash
 npm run build
-```
-
-## 🔍 Preview Production Build
-
-```bash
 npm run preview
 ```
+
+## Checks
+
+```bash
+npm run lint
+npm run test
+npm run format:check
+```
+
+## Project structure
+
+```text
+src/
+  api/          TheCocktailDB client
+  assets/       styles and images
+  components/   shared UI components
+  composables/  data and state composables
+  router/       route definitions
+  utils/        helper functions
+  views/        page components
+```
+
+## Notes
+
+- Recipe data comes from [TheCocktailDB](https://www.thecocktaildb.com/).
+- Favorites live in browser `localStorage` only. The app has no accounts and no backend.
+
+## Credits
+
+Created by [@sham1ko](https://github.com/sham1ko). Source code is at [github.com/sham1ko/cocktail-recipes](https://github.com/sham1ko/cocktail-recipes).

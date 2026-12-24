@@ -4,10 +4,10 @@
       <h1
         class="font-display mb-2 text-4xl font-bold tracking-wide text-white drop-shadow-lg sm:text-5xl"
       >
-        🧭 Explore Drinks
+        Explore Drinks
       </h1>
       <p class="text-white/70">
-        Browse the cocktail cabinet — mix and match the chips below.
+        Browse the cocktail cabinet. Mix and match the filters below.
       </p>
     </div>
 
@@ -16,7 +16,7 @@
       class="w-full max-w-6xl rounded-2xl border border-white/15 bg-white/10 p-5 shadow-xl shadow-black/30 backdrop-blur-md sm:p-6"
     >
       <div
-        v-if="!areOptionsLoading"
+        v-if="!areOptionsLoading && options.category.length > 0"
         class="mb-4 flex items-center justify-between gap-4"
       >
         <p class="text-sm font-semibold uppercase tracking-wider text-white/70">
@@ -25,13 +25,29 @@
         <button
           v-if="hasCustomSelection"
           type="button"
-          class="rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 transition hover:border-amber-400/60 hover:text-amber-400"
+          class="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1 text-xs font-semibold text-white/80 transition hover:border-amber-400/60 hover:text-amber-400"
           @click="resetFilters"
         >
-          ✕ Reset
+          <svg
+            class="h-3 w-3"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+          Reset
         </button>
       </div>
 
+      <p v-if="areOptionsLoading" class="sr-only" role="status">
+        Loading filters
+      </p>
       <div v-if="areOptionsLoading" class="space-y-5" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="space-y-2">
           <div class="h-3 w-24 animate-pulse rounded bg-white/15"></div>
@@ -46,7 +62,7 @@
         </div>
       </div>
 
-      <div v-else class="space-y-5">
+      <div v-else-if="options.category.length > 0" class="space-y-5">
         <div v-for="group in CHIP_GROUPS" :key="group.key">
           <h2
             class="mb-2 text-xs font-semibold uppercase tracking-wider text-white/60"
@@ -86,18 +102,40 @@
       <span>{{ errorMessage }}</span>
       <button
         type="button"
-        class="rounded-lg bg-red-500/40 px-3 py-1.5 text-sm font-semibold transition hover:bg-red-500/60"
+        :disabled="areOptionsLoading || isLoading"
+        class="inline-flex items-center gap-1.5 rounded-lg bg-red-500/40 px-3 py-1.5 text-sm font-semibold transition hover:bg-red-500/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-60"
         @click="retry"
       >
-        🔁 Retry
+        <svg
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+          <path d="M21 3v5h-5" />
+        </svg>
+        Retry
       </button>
     </div>
     <p
       v-else-if="results.length > 0"
       class="mt-6 text-sm text-white/60 transition-opacity duration-300"
       :class="{ 'opacity-0': isLoading }"
+      aria-live="polite"
     >
       {{ results.length }} {{ results.length === 1 ? "drink" : "drinks" }}
+    </p>
+    <p
+      v-if="isTruncated && !errorMessage && !areOptionsLoading"
+      class="mt-2 w-full max-w-xl text-center text-xs text-amber-200/80"
+    >
+      Some drinks may be missing: the free API returns at most 100 drinks per
+      filter.
     </p>
 
     <div
@@ -115,7 +153,7 @@
       v-else-if="!errorMessage && !areOptionsLoading && results.length === 0"
       class="mt-6 w-full max-w-xl rounded-xl border border-amber-400/30 bg-amber-500/15 px-6 py-5 text-center text-amber-100 backdrop-blur"
     >
-      😕 Nothing matches this combination. Try removing a chip.
+      Nothing matches this combination. Try removing a filter.
     </div>
     <div
       v-else-if="results.length > 0"
@@ -128,20 +166,24 @@
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import CocktailCard from "@/components/CocktailCard.vue";
 import { useExplore } from "@/composables/useExplore";
+import {
+  DEFAULT_SELECTION,
+  effectiveSelection,
+  isSameSelection,
+  pickExploreQuery,
+  queryFromSelection,
+  selectionFromQuery,
+} from "@/utils/explore";
 
 const CHIP_GROUPS = [
   { key: "category", label: "Categories" },
   { key: "glass", label: "Glasses" },
   { key: "alcohol", label: "Alcohol" },
 ];
-
-// The route query is the single source of truth: chips only rewrite the
-// URL, and the watcher below turns any query into data.
-const QUERY_KEYS = { category: "cat", glass: "glass", alcohol: "alc" };
 
 const route = useRoute();
 const router = useRouter();
@@ -152,71 +194,64 @@ const {
   results,
   isLoading,
   errorMessage,
-  DEFAULT_SELECTION,
-  isSameSelection,
+  isTruncated,
   loadOptionsOnce,
   applySelection,
 } = useExplore();
+
+let runId = 0;
+let isDisposed = false;
 
 const hasCustomSelection = computed(
   () => !isSameSelection(selected.value, DEFAULT_SELECTION),
 );
 
-function isValidValue(group, value) {
-  return typeof value === "string" && options.value[group].includes(value);
-}
-
-function selectionFromQuery(query) {
-  // Unknown or hand-edited values are dropped; the preset fills the rest.
-  return {
-    category: isValidValue("category", query.cat) ? query.cat : null,
-    glass: isValidValue("glass", query.glass) ? query.glass : null,
-    alcohol: isValidValue("alcohol", query.alc) ? query.alc : null,
-  };
-}
-
-function queryFromSelection(selection) {
-  const query = {};
-  for (const [group, key] of Object.entries(QUERY_KEYS)) {
-    if (selection[group]) query[key] = selection[group];
-  }
-  return query;
+// The route query is the single source of truth: chips only rewrite the
+// URL, and the watcher below turns any query into data.
+function isCurrentRun(id) {
+  return !isDisposed && id === runId && route.name === "explore";
 }
 
 function syncUrl(selection) {
   const target = queryFromSelection(selection);
-  const current = queryFromSelection(selectionFromQuery(route.query));
+  const current = pickExploreQuery(route.query);
   if (JSON.stringify(target) !== JSON.stringify(current)) {
-    router.replace({ query: target });
+    router.replace({ name: "explore", query: target });
   }
 }
 
 async function runForCurrentQuery() {
   if (route.name !== "explore") return;
+  const id = ++runId;
 
   try {
     await loadOptionsOnce();
   } catch {
-    errorMessage.value =
-      "Could not load the filters. Check your connection and try again.";
+    if (isCurrentRun(id)) {
+      errorMessage.value =
+        "Could not load the filters. Check your connection and try again.";
+    }
     return;
   }
+  if (!isCurrentRun(id)) return;
 
-  const fromQuery = selectionFromQuery(route.query);
+  const fromQuery = selectionFromQuery(route.query, options.value);
+  const requested = effectiveSelection(fromQuery);
   const hasFreshResults = results.value.length > 0 || isLoading.value;
 
-  // Returning to the page with an unchanged selection: keep cached data.
-  if (isSameSelection(fromQuery, selected.value) && hasFreshResults) {
-    syncUrl(fromQuery);
+  // Returning with an unchanged effective selection: keep cached data.
+  if (isSameSelection(requested, selected.value) && hasFreshResults) {
+    syncUrl(selected.value);
     return;
   }
 
   await applySelection(fromQuery);
+  if (!isCurrentRun(id)) return;
   syncUrl(selected.value);
 }
 
 function setSelection(next) {
-  router.replace({ query: queryFromSelection(next) });
+  router.replace({ name: "explore", query: queryFromSelection(next) });
 }
 
 function toggleChip(group, label) {
@@ -230,11 +265,18 @@ function resetFilters() {
 }
 
 function retry() {
+  if (areOptionsLoading.value || isLoading.value) return;
+  errorMessage.value = "";
   void runForCurrentQuery();
 }
 
 onMounted(() => {
   void runForCurrentQuery();
+});
+
+onBeforeUnmount(() => {
+  isDisposed = true;
+  runId += 1;
 });
 
 watch(
